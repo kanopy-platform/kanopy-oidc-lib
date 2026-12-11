@@ -354,16 +354,29 @@ func TestCallbackHandlerFlowWithState(t *testing.T) {
 
 	assert.NoError(t, c.startCallbackHandler())
 
-	req, e := http.NewRequest("GET", fmt.Sprintf("http://127.0.0.1:8888/?state=%s&code=1234", c.state), nil)
-	assert.NoError(t, e)
+	url := fmt.Sprintf("http://127.0.0.1:8888/?state=%s&code=1234", c.state)
+	// The request must complete before the deferred c.Close() shuts the
+	// server down, otherwise the in-flight response is dropped and the
+	// goroutine asserts after the test has returned.
+	reqDone := make(chan error, 1)
 	go func() {
-		_, e := http.DefaultClient.Do(req)
-		assert.NoError(t, e)
+		// startCallbackHandler listens asynchronously, so retry until the
+		// server accepts connections.
+		var e error
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			var resp *http.Response
+			if resp, e = http.Get(url); e == nil {
+				_ = resp.Body.Close()
+				break
+			}
+		}
+		reqDone <- e
 	}()
 
-	r, e := c.waitForCallback(10 * time.Millisecond)
+	r, e := c.waitForCallback(5 * time.Second)
 	assert.NoError(t, e)
 	assert.Equal(t, "1234", r)
+	assert.NoError(t, <-reqDone)
 }
 
 func TestCallbackLifcycle(t *testing.T) {
