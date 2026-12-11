@@ -100,11 +100,20 @@ func (s *Standalone) Do(ctx context.Context, authenticationOptions *Authenticati
 			SkipTLSVerify: true,
 		}
 	}
-	_, err := s.standalone.KubeconfigLoader.GetCurrentAuthProvider(in.KubeconfigFilename, in.KubeconfigContext, in.KubeconfigUser)
+	authProvider, err := s.standalone.KubeconfigLoader.GetCurrentAuthProvider(in.KubeconfigFilename, in.KubeconfigContext, in.KubeconfigUser)
 
 	if err != nil {
 		s.standalone.Logger.Printf(oidcConfigErrorMessage)
 		return fmt.Errorf("could not find the current authentication provider: %w", err)
+	}
+
+	if authenticationOptions.ForceRefresh {
+		authProvider.IDToken = ""
+		authProvider.RefreshToken = ""
+		if err := s.standalone.KubeconfigWriter.UpdateAuthProvider(*authProvider); err != nil {
+			return fmt.Errorf("could not clear the cached tokens: %w", err)
+		}
+		s.standalone.Logger.Printf("Cleared the cached tokens in %s", authProvider.LocationOfOrigin)
 	}
 
 	return s.standalone.Do(ctx, in)

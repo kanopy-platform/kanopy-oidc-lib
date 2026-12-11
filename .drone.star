@@ -64,7 +64,7 @@ def pipeline_test(ctx):
         steps=[
             {
                 "commands": ["make test"],
-                "image": "golangci/golangci-lint:v2.0",
+                "image": "golangci/golangci-lint:v2.16.0",
                 "name": "test",
                 "volumes": [cache_mount],
             },

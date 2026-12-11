@@ -15,6 +15,9 @@ type AuthenticationOptions struct {
 	AuthenticationTimeoutSec int
 	SkipOpenBrowser          bool
 	BrowserCommand           string
+	// ForceRefresh discards the id-token and refresh-token cached in the kubeconfig so a full
+	// authentication runs even if the cached id-token has not expired.
+	ForceRefresh bool
 }
 
 func (o *AuthenticationOptions) GrantOptionSet() authentication.GrantOptionSet {
